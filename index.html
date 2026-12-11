@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sopa de series · Taylor y Maclaurin</title>
+<style>
+  :root{
+    --ink:#1c2932;
+    --ink-soft:#5d6b73;
+    --paper:#f4eee2;
+    --card:#fdfaf3;
+    --line:#d8cfba;
+    --red:#a83a2b;
+    --red-soft:rgba(168,58,43,.14);
+    --gold:#f5d572;
+    --gold-deep:#e3bd4b;
+  }
+
+  *{box-sizing:border-box;}
+
+  html,body{height:100%;}
+
+  body{
+    margin:0;
+    padding:clamp(18px,4vw,44px) clamp(16px,4vw,40px) 56px;
+    color:var(--ink);
+    font-family:Georgia,"Times New Roman",serif;
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(rgba(0,0,0,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,0,0,.045) 1px, transparent 1px);
+    background-size:26px 26px;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .page{max-width:1120px;margin:0 auto;}
+
+  /* ---------- Encabezado ---------- */
+  .masthead{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:18px;
+    padding-bottom:18px;
+    border-bottom:2px solid var(--ink);
+    margin-bottom:clamp(22px,3vw,34px);
+  }
+
+  .masthead .kicker{
+    margin:0 0 10px;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    font-size:.76rem;
+    letter-spacing:.02em;
+    color:var(--ink-soft);
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+
+  .kicker::before{
+    content:"";
+    width:26px;
+    height:2px;
+    background:var(--red);
+    flex:none;
+  }
+
+  h1{
+    margin:0;
+    font-size:clamp(2rem,4.6vw,3rem);
+    line-height:1.02;
+    letter-spacing:-.02em;
+    font-weight:400;
+  }
+
+  h1 em{font-style:italic;color:var(--red);}
+
+  .stamp{
+    margin-top:4px;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    font-size:.72rem;
+    line-height:1.7;
+    text-align:right;
+    color:var(--ink-soft);
+  }
+  .stamp b{color:var(--ink);font-weight:600;}
+
+  .meta{
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:12px;
+  }
+
+  .icon-btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:32px;
+    height:32px;
+    padding:0;
+    color:var(--ink-soft);
+    background:transparent;
+    border:1px solid rgba(28,41,50,.18);
+    border-radius:50%;
+    transition:color .15s ease, border-color .15s ease, background .15s ease;
+  }
+
+  .icon-btn:hover:not(:disabled){
+    color:var(--ink);
+    background:rgba(28,41,50,.05);
+    border-color:rgba(28,41,50,.45);
+  }
+
+  .icon-btn svg{
+    width:16px;
+    height:16px;
+    display:block;
+  }
+
+  .icon-btn .mute{display:none;}
+  .icon-btn[aria-pressed="false"] .wave{display:none;}
+  .icon-btn[aria-pressed="false"] .mute{display:block;}
+  .icon-btn[aria-pressed="false"]{color:#a9a196;}
+
+  /* ---------- Disposición ---------- */
+  .layout{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 340px;
+    gap:clamp(20px,3vw,40px);
+    align-items:start;
+  }
+
+  /* ---------- Tablero ---------- */
+  .board-wrap{max-width:min(100%,560px);}
+
+  .board{
+    --n:14;
+    --cell-font:1rem;
+    display:grid;
+    grid-template-columns:repeat(var(--n),1fr);
+    gap:2px;
+    aspect-ratio:1/1;
+    padding:10px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:4px;
+    box-shadow:0 1px 0 rgba(0,0,0,.05), 0 14px 30px -24px rgba(0,0,0,.55);
+    touch-action:none;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+
+  .cell{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    aspect-ratio:1/1;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    font-size:var(--cell-font);
+    font-weight:600;
+    color:var(--ink);
+    background:transparent;
+    border-radius:3px;
+    cursor:pointer;
+    transition:background .12s ease, color .12s ease;
+  }
+
+  .cell:hover{background:rgba(28,41,50,.06);}
+
+  .cell.sel{
+    background:var(--red-soft);
+    box-shadow:inset 0 0 0 1.5px var(--red);
+    color:var(--red);
+  }
+
+  .cell.found{
+    background:var(--gold);
+    box-shadow:inset 0 0 0 1px var(--gold-deep);
+    color:#3a3115;
+  }
+
+  .cell.peek{
+    animation:peek 1.6s ease;
+  }
+
+  @keyframes peek{
+    0%,100%{background:transparent;}
+    15%,55%{background:var(--red-soft);box-shadow:inset 0 0 0 1.8px var(--red);}
+  }
+
+  .board.complete .cell.found{
+    animation:pop .5s cubic-bezier(.2,.9,.3,1.3) both;
+  }
+
+  @keyframes pop{
+    from{transform:scale(.82);}
+    to{transform:scale(1);}
+  }
+
+  .board.shake{animation:shake .28s ease;}
+
+  @keyframes shake{
+    25%{transform:translateX(-4px);}
+    75%{transform:translateX(4px);}
+  }
+
+  .usage{
+    margin:12px 2px 0;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    font-size:.73rem;
+    line-height:1.6;
+    color:var(--ink-soft);
+  }
+
+  /* ---------- Panel lateral ---------- */
+  .panel{
+    position:sticky;
+    top:24px;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+  }
+
+  .stats{
+    display:flex;
+    gap:10px;
+  }
+
+  .stat{
+    flex:1;
+    padding:12px 14px 10px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:4px;
+  }
+
+  .stat b{
+    display:flex;
+    align-items:baseline;
+    gap:3px;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    font-size:1.5rem;
+    font-weight:600;
+    letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;
+  }
+
+  .stat b i{
+    font-style:normal;
+    font-size:.95rem;
+    font-weight:400;
+    color:var(--ink-soft);
+  }
+
+  .stat span{
+    display:block;
+    margin-top:2px;
+    font-size:.72rem;
+    color:var(--ink-soft);
+  }
+
+  .actions{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+  }
+
+  .actions #hintBtn{grid-column:1 / -1;}
+
+  button{
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    font-size:.76rem;
+    color:var(--ink);
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:3px;
+    padding:9px 13px;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease, color .15s ease;
+  }
+
+  button:hover:not(:disabled){
+    border-color:var(--ink);
+    background:#fff;
+  }
+
+  button:disabled{opacity:.42;cursor:not-allowed;}
+
+  button.primary{
+    background:var(--ink);
+    border-color:var(--ink);
+    color:var(--paper);
+  }
+
+  button.primary:hover:not(:disabled){background:#000;}
+
+  .words{
+    margin:0;
+    padding:0;
+    list-style:none;
+    border-top:1px solid var(--line);
+  }
+
+  .words li{
+    display:grid;
+    grid-template-columns:22px 1fr;
+    gap:0 10px;
+    padding:9px 2px 8px;
+    border-bottom:1px solid var(--line);
+    transition:opacity .2s ease;
+  }
+
+  .words .num{
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    font-size:.68rem;
+    color:var(--ink-soft);
+    padding-top:3px;
+  }
+
+  .words .term{
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    font-size:.85rem;
+    letter-spacing:.04em;
+    line-height:1.3;
+  }
+
+  .words .clue{
+    grid-column:2;
+    margin-top:3px;
+    font-size:.79rem;
+    font-style:italic;
+    line-height:1.4;
+    color:var(--ink-soft);
+  }
+
+  .words li.found{opacity:.5;}
+  .words li.found .term{
+    text-decoration:line-through;
+    text-decoration-thickness:2px;
+    text-decoration-color:var(--red);
+  }
+  .words li.found .clue{text-decoration:line-through;text-decoration-color:rgba(168,58,43,.4);}
+
+  .notice{
+    margin:0;
+    padding:12px 14px;
+    font-size:.86rem;
+    line-height:1.5;
+    background:rgba(245,213,114,.24);
+    border:1px solid var(--gold-deep);
+    border-left-width:4px;
+    border-radius:3px;
+  }
+
+  .notice[hidden]{display:none;}
+
+  /* ---------- Móvil ---------- */
+  @media (max-width:860px){
+    .layout{grid-template-columns:minmax(0,1fr);}
+    .panel{position:static;}
+    .board-wrap{max-width:none;}
+    .masthead{align-items:flex-start;}
+    .stamp{text-align:left;}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div>
+      <p class="kicker">Unidad 1 · Sucesiones y series</p>
+      <h1>Sopa de <em>series</em></h1>
+    </div>
+    <div class="meta">
+      <div class="stamp">
+        <b>PAC 6 · TP2</b><br>
+        Participación activa en clase
+      </div>
+      <button id="soundBtn" class="icon-btn" aria-pressed="true" aria-label="Silenciar el audio" title="Silenciar el audio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9.5h3.3L12 5.6v12.8l-4.7-3.9H4z"/>
+          <g class="wave">
+            <path d="M15.6 9.2a4.2 4.2 0 0 1 0 5.6"/>
+            <path d="M18.2 6.7a7.8 7.8 0 0 1 0 10.6"/>
+          </g>
+          <g class="mute">
+            <path d="M16 9.6l4 4.8M20 9.6l-4 4.8"/>
+          </g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <section class="board-wrap">
+      <div class="board" id="board" role="grid" aria-label="Sopa de letras de series de potencias"></div>
+      <p class="usage">Arrastra con el ratón o desliza el dedo. En pantallas táctiles también funciona tocar la primera letra y luego la última.</p>
+    </section>
+
+    <aside class="panel">
+      <div class="stats">
+        <div class="stat"><b><span id="foundCount">0</span><i id="totalCount">/11</i></b><span>palabras halladas</span></div>
+        <div class="stat"><b id="timer">00:00</b><span>tiempo</span></div>
+      </div>
+
+      <div class="actions">
+        <button id="hintBtn" class="primary">Pista (3)</button>
+        <button id="newBtn">Nueva sopa</button>
+        <button id="solveBtn">Ver solución</button>
+      </div>
+
+      <p class="notice" id="notice" hidden></p>
+
+      <ol class="words" id="words"></ol>
+    </aside>
+
+  </main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const N = 14;
+
+  const WORDS = [
+    { w:"MACLAURIN",    c:"Serie de Taylor con centro en cero: suma f⁽ⁿ⁾(0)·xⁿ/n!." },
+    { w:"TAYLOR",       c:"Desarrollo en potencias de (x − a) con las derivadas en el centro." },
+    { w:"POLINOMIO",    c:"Suma finita que aproxima la función; su grado mide el error." },
+    { w:"POTENCIA",     c:"Serie de la forma Σ cₙ(x − a)ⁿ." },
+    { w:"CONVERGENCIA", c:"La serie suma hacia f solo dentro de su radio." },
+    { w:"INTERVALO",    c:"Conjunto de x donde la serie converge." },
+    { w:"FOURIER",      c:"Serie de senos y cosenos para funciones periódicas." },
+    { w:"FACTORIAL",    c:"n!, el denominador de cada término de Taylor." },
+    { w:"DERIVADA",     c:"Se evalúa en el centro para obtener los coeficientes." },
+    { w:"RESIDUO",      c:"Diferencia entre la función y su polinomio de Taylor." },
+    { w:"RADIO",        c:"Distancia del centro al borde del intervalo: R." }
+  ];
+
+  const DIRS = [[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,-1],[1,-1],[-1,1]];
+  const FILL = "AEIOURSTLNCDMPBGZ".split("");
+
+  const board    = document.getElementById("board");
+  const wordsEl  = document.getElementById("words");
+  const foundEl  = document.getElementById("foundCount");
+  const totalEl  = document.getElementById("totalCount");
+  const timerEl  = document.getElementById("timer");
+  const hintBtn  = document.getElementById("hintBtn");
+  const newBtn   = document.getElementById("newBtn");
+  const solveBtn = document.getElementById("solveBtn");
+  const soundBtn = document.getElementById("soundBtn");
+  const noticeEl = document.getElementById("notice");
+
+  /* ---------------- Audio (efectos + música de ambiente) ---------------- */
+  const AUDIO = (function(){
+    let ctx = null, master = null, musicBus = null, lp = null;
+    let enabled = true;
+    try { enabled = localStorage.getItem("sopa-sonido") !== "off"; } catch(e){}
+
+    let musicOn = false, timer = null, step = 0, nextTime = 0;
+
+    const BPM = 92;
+    const EIGHTH = 60 / BPM / 2;
+    const PATTERN = [0,1,2,3,2,1,0,1];
+
+    const CHORDS = [
+      { bass:110.00, notes:[440.00, 523.25, 659.25] },  /* La menor */
+      { bass: 87.31, notes:[349.23, 440.00, 523.25] },  /* Fa mayor  */
+      { bass:130.81, notes:[523.25, 659.25, 783.99] },  /* Do mayor  */
+      { bass: 98.00, notes:[392.00, 493.88, 587.33] }   /* Sol mayor */
+    ];
+
+    function ensure(){
+      if(!ctx){
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return null;
+
+        ctx = new AC();
+
+        master = ctx.createGain();
+        master.gain.value = enabled ? 0.85 : 0.0001;
+        master.connect(ctx.destination);
+
+        musicBus = ctx.createGain();
+        musicBus.gain.value = 0.0001;
+        musicBus.connect(master);
+
+        lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = 2400;
+        musicBus.connect(lp);
+        lp.connect(master);
+
+        const delay = ctx.createDelay(1);
+        delay.delayTime.value = 0.36;
+        const feedback = ctx.createGain();
+        feedback.gain.value = 0.3;
+        const wet = ctx.createGain();
+        wet.gain.value = 0.18;
+        lp.connect(delay);
+        delay.connect(feedback);
+        feedback.connect(delay);
+        delay.connect(wet);
+        wet.connect(master);
+      }
+      if(ctx.state === "suspended") ctx.resume();
+      return ctx;
+    }
+
+    function toneAt(freq, when, dur, type, level){
+      const c = ctx;
+      if(!c) return;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, when);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(level, when + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(when);
+      osc.stop(when + dur + 0.05);
+    }
+
+    function tone(freq, delay, dur, type, level){
+      if(!enabled) return;
+      const c = ensure();
+      if(!c) return;
+      toneAt(freq, c.currentTime + delay, dur, type, level);
+    }
+
+    function musicNote(freq, when, dur, type, level){
+      const c = ctx;
+      if(!c) return;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, when);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(level, when + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      osc.connect(g);
+      g.connect(musicBus);
+      osc.start(when);
+      osc.stop(when + dur + 0.05);
+    }
+
+    function playStep(s, when){
+      const chord = CHORDS[Math.floor(s / 8) % CHORDS.length];
+      const pos = s % 8;
+
+      if(pos === 0){
+        musicNote(chord.bass, when, 2.5, "triangle", 0.085);
+        musicNote(chord.notes[2] * 2, when, 2.0, "sine", 0.024);
+      }
+
+      const n = chord.notes[PATTERN[pos] % chord.notes.length];
+      musicNote(n, when, 0.3, "square", 0.032);
+      if(pos === 4) musicNote(n * 0.5, when, 0.55, "triangle", 0.022);
+    }
+
+    function tick(){
+      if(!ctx || !musicOn) return;
+      while(nextTime < ctx.currentTime + 0.35){
+        playStep(step, nextTime);
+        nextTime += EIGHTH;
+        step = (step + 1) % 32;
+      }
+    }
+
+    function startMusic(){
+      if(!enabled || musicOn) return;
+      const c = ensure();
+      if(!c) return;
+
+      musicOn = true;
+      step = 0;
+      nextTime = c.currentTime + 0.12;
+      musicBus.gain.cancelScheduledValues(c.currentTime);
+      musicBus.gain.setValueAtTime(0.0001, c.currentTime);
+      musicBus.gain.exponentialRampToValueAtTime(0.9, c.currentTime + 2.6);
+
+      clearInterval(timer);
+      timer = setInterval(tick, 100);
+      tick();
+    }
+
+    function stopMusic(){
+      if(!ctx || !musicOn) return;
+      musicBus.gain.cancelScheduledValues(ctx.currentTime);
+      musicBus.gain.setValueAtTime(Math.max(0.0001, musicBus.gain.value), ctx.currentTime);
+      musicBus.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+      clearInterval(timer);
+      timer = null;
+      musicOn = false;
+    }
+
+    return {
+      isOn: function(){ return enabled; },
+      startMusic: startMusic,
+      toggle: function(){
+        enabled = !enabled;
+        try { localStorage.setItem("sopa-sonido", enabled ? "on" : "off"); } catch(e){}
+        if(!ctx) return enabled;
+        master.gain.cancelScheduledValues(ctx.currentTime);
+        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), ctx.currentTime);
+        master.gain.linearRampToValueAtTime(enabled ? 0.85 : 0.0001, ctx.currentTime + 0.25);
+        if(enabled) startMusic(); else stopMusic();
+        return enabled;
+      },
+      click:   function(){ tone(520, 0, 0.05, "sine", 0.14); },
+      found:   function(){ tone(880, 0, 0.16, "triangle", 0.3); tone(1318.5, 0.085, 0.26, "sine", 0.22); },
+      wrong:   function(){ tone(150, 0, 0.15, "square", 0.16); tone(112, 0.05, 0.18, "square", 0.12); },
+      hint:    function(){ tone(660, 0, 0.1, "sine", 0.22); tone(990, 0.07, 0.14, "sine", 0.18); },
+      win: function(){
+        [523.25, 659.25, 783.99, 1046.5].forEach(function(f, i){
+          tone(f, i * 0.115, 0.32, "triangle", 0.2);
+        });
+      }
+    };
+  })();
+
+  window.addEventListener("pointerdown", function(){ AUDIO.startMusic(); }, { once:true });
+
+  let grid, placements, cellEls = [];
+  let found = 0, hintsLeft = 3, seconds = 0, ticker = null, started = false, finished = false;
+  let anchor = null, pending = null, dragging = false, path = [];
+
+  /* ---------------- Generación ---------------- */
+  function shuffle(a){
+    for(let i=a.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i],a[j]] = [a[j],a[i]];
+    }
+    return a;
+  }
+
+  function build(){
+    grid = Array.from({length:N}, () => Array(N).fill(""));
+    placements = [];
+
+    const ordered = [...WORDS].sort((a,b) => b.w.length - a.w.length);
+
+    for(const item of ordered){
+      const word = item.w;
+      let placed = false;
+
+      for(let attempt = 0; attempt < 5000 && !placed; attempt++){
+        const [dr,dc] = DIRS[Math.floor(Math.random()*DIRS.length)];
+        const r0 = Math.floor(Math.random()*N);
+        const c0 = Math.floor(Math.random()*N);
+        const rEnd = r0 + dr*(word.length-1);
+        const cEnd = c0 + dc*(word.length-1);
+        if(rEnd < 0 || rEnd >= N || cEnd < 0 || cEnd >= N) continue;
+
+        let ok = true;
+        for(let i=0;i<word.length;i++){
+          const ch = grid[r0+dr*i][c0+dc*i];
+          if(ch && ch !== word[i]){ ok = false; break; }
+        }
+        if(!ok) continue;
+
+        const cells = [];
+        for(let i=0;i<word.length;i++){
+          const r = r0+dr*i, c = c0+dc*i;
+          grid[r][c] = word[i];
+          cells.push(r*N + c);
+        }
+        placements.push({ word: word, cells: cells });
+        placed = true;
+      }
+    }
+
+    shuffle(FILL);
+    for(let r=0;r<N;r++){
+      for(let c=0;c<N;c++){
+        if(!grid[r][c]) grid[r][c] = FILL[Math.floor(Math.random()*FILL.length)];
+      }
+    }
+  }
+
+  /* ---------------- Pintado ---------------- */
+  function render(){
+    board.innerHTML = "";
+    board.classList.remove("complete");
+    cellEls = [];
+
+    for(let r=0;r<N;r++){
+      for(let c=0;c<N;c++){
+        const el = document.createElement("div");
+        el.className = "cell";
+        el.dataset.i = String(r*N + c);
+        el.textContent = grid[r][c];
+        el.setAttribute("role","gridcell");
+        board.appendChild(el);
+        cellEls.push(el);
+      }
+    }
+    fitFont();
+  }
+
+  function fitFont(){
+    const w = board.clientWidth / N;
+    board.style.setProperty("--cell-font", Math.max(9, Math.round(w*0.58)) + "px");
+  }
+
+  function renderList(){
+    wordsEl.innerHTML = "";
+    WORDS.forEach(function(item, i){
+      const li = document.createElement("li");
+      li.dataset.word = item.w;
+      li.innerHTML = '<span class="num">' + String(i+1).padStart(2,"0") + '</span>' +
+                     '<span class="term">' + item.w + '</span>' +
+                     '<span class="clue">' + item.c + '</span>';
+      wordsEl.appendChild(li);
+    });
+  }
+
+  function paintPath(){
+    cellEls.forEach(el => el.classList.remove("sel"));
+    path.forEach(i => cellEls[i].classList.add("sel"));
+  }
+
+  function clearPath(){
+    cellEls.forEach(el => el.classList.remove("sel"));
+    path = [];
+  }
+
+  /* ---------------- Geometría ---------------- */
+  function linePath(a, b){
+    const r1 = Math.floor(a/N), c1 = a%N;
+    const r2 = Math.floor(b/N), c2 = b%N;
+    const dr = r2 - r1, dc = c2 - c1;
+
+    if(dr !== 0 && dc !== 0 && Math.abs(dr) !== Math.abs(dc)) return null;
+
+    const steps = Math.max(Math.abs(dr), Math.abs(dc));
+    if(steps === 0) return [a];
+
+    const sr = Math.sign(dr), sc = Math.sign(dc);
+    const out = [];
+    for(let k=0;k<=steps;k++){ out.push((r1+sr*k)*N + (c1+sc*k)); }
+    return out;
+  }
+
+  /* ---------------- Juego ---------------- */
+  function startTimer(){
+    if(started) return;
+    started = true;
+    ticker = setInterval(function(){
+      seconds++;
+      timerEl.textContent = fmt(seconds);
+    }, 1000);
+  }
+
+  function stopTimer(){
+    if(ticker){ clearInterval(ticker); ticker = null; }
+  }
+
+  function fmt(s){
+    const m = String(Math.floor(s/60)).padStart(2,"0");
+    const r = String(s%60).padStart(2,"0");
+    return m + ":" + r;
+  }
+
+  function attempt(a, b){
+    const cells = linePath(a, b);
+    if(!cells) return invalid();
+
+    const word = cells.map(i => cellEls[i].textContent).join("");
+    const reversed = word.split("").reverse().join("");
+
+    const hit = placements.find(function(p){
+      if(p.done) return false;
+      return p.word === word || p.word === reversed;
+    });
+
+    if(!hit) return invalid();
+
+    hit.done = true;
+    hit.cells.forEach(i => cellEls[i].classList.add("found"));
+
+    const li = wordsEl.querySelector('[data-word="' + hit.word + '"]');
+    if(li){
+      li.classList.add("found");
+      li.scrollIntoView({ block:"nearest", behavior:"smooth" });
+    }
+
+    found++;
+    foundEl.textContent = String(found);
+    if(found === placements.length){ win(); } else { AUDIO.found(); }
+  }
+
+  function invalid(){
+    clearPath();
+    AUDIO.wrong();
+    board.classList.add("shake");
+    setTimeout(() => board.classList.remove("shake"), 300);
+  }
+
+  function win(){
+    finished = true;
+    stopTimer();
+    AUDIO.win();
+    board.classList.add("complete");
+    cellEls.forEach(function(el, i){
+      if(!el.classList.contains("found")) return;
+      el.style.animationDelay = (i*6) + "ms";
+    });
+    noticeEl.hidden = false;
+    noticeEl.textContent = "Sopa resuelta en " + fmt(seconds) + ". Cada palabra es una pieza del desarrollo en series de potencias.";
+    solveBtn.disabled = true;
+    hintBtn.disabled = true;
+  }
+
+  function reset(){
+    stopTimer();
+    found = 0; hintsLeft = 3; seconds = 0; started = false; finished = false;
+    anchor = null; pending = null; dragging = false; path = [];
+
+    foundEl.textContent = "0";
+    timerEl.textContent = "00:00";
+    hintBtn.disabled = false;
+    hintBtn.textContent = "Pista (3)";
+    solveBtn.disabled = false;
+    noticeEl.hidden = true;
+    noticeEl.textContent = "";
+    board.classList.remove("complete");
+
+    build();
+    render();
+    renderList();
+    totalEl.textContent = "/" + placements.length;
+  }
+
+  /* ---------------- Eventos del tablero ---------------- */
+  function idxFromEvent(e){
+    const el = e.target.closest ? e.target.closest(".cell") : null;
+    return el ? Number(el.dataset.i) : null;
+  }
+
+  board.addEventListener("pointerdown", function(e){
+    const i = idxFromEvent(e);
+    if(i === null) return;
+    e.preventDefault();
+    startTimer();
+
+    anchor = i;
+    dragging = true;
+    path = [i];
+    paintPath();
+  });
+
+  board.addEventListener("pointermove", function(e){
+    if(!dragging || anchor === null) return;
+    const i = idxFromEvent(e);
+    if(i === null) return;
+
+    const cells = linePath(anchor, i);
+    if(!cells) return;
+    path = cells;
+    paintPath();
+  });
+
+  window.addEventListener("pointerup", function(e){
+    if(!dragging) return;
+    dragging = false;
+
+    const i = idxFromEvent(e);
+
+    if(path.length > 1){
+      const a = path[0], b = path[path.length-1];
+      clearPath();
+      attempt(a, b);
+      pending = null;
+      anchor = null;
+      return;
+    }
+
+    if(i !== null && pending !== null){
+      if(i === pending){
+        clearPath(); pending = null; anchor = null;
+        return;
+      }
+      const prev = pending;
+      clearPath();
+      pending = null; anchor = null;
+      attempt(prev, i);
+      return;
+    }
+
+    if(i !== null && path.length === 1){
+      pending = i;
+      cellEls[i].classList.add("sel");
+      path = [i];
+      anchor = null;
+      return;
+    }
+
+    clearPath(); pending = null; anchor = null;
+  });
+
+  window.addEventListener("pointercancel", function(){
+    dragging = false; anchor = null; clearPath();
+  });
+
+  /* ---------------- Controles ---------------- */
+  hintBtn.addEventListener("click", function(){
+    if(hintsLeft === 0 || finished) return;
+    const target = placements.find(p => !p.done);
+    if(!target) return;
+
+    const i = target.cells[0];
+    cellEls[i].classList.remove("peek");
+    void cellEls[i].offsetWidth;
+    cellEls[i].classList.add("peek");
+
+    AUDIO.hint();
+    hintsLeft--;
+    hintBtn.textContent = "Pista (" + hintsLeft + ")";
+    if(hintsLeft === 0) hintBtn.disabled = true;
+    startTimer();
+  });
+
+  newBtn.addEventListener("click", function(){
+    AUDIO.click();
+    reset();
+  });
+
+  soundBtn.addEventListener("click", function(){
+    const on = AUDIO.toggle();
+    soundBtn.setAttribute("aria-pressed", String(on));
+    soundBtn.setAttribute("aria-label", on ? "Silenciar el audio" : "Activar el audio");
+    soundBtn.title = on ? "Silenciar el audio" : "Activar el audio";
+  });
+
+  solveBtn.addEventListener("click", function(){
+    AUDIO.click();
+    placeAll();
+    finished = true;
+    stopTimer();
+    noticeEl.hidden = false;
+    noticeEl.textContent = "Solución completa. Las once palabras están marcadas en amarillo.";
+    solveBtn.disabled = true;
+  });
+
+  function placeAll(){
+    placements.forEach(function(p){
+      if(p.done) return;
+      p.done = true;
+      p.cells.forEach(i => cellEls[i].classList.add("found"));
+      const li = wordsEl.querySelector('[data-word="' + p.word + '"]');
+      if(li) li.classList.add("found");
+    });
+    found = placements.length;
+    foundEl.textContent = String(found);
+    hintBtn.disabled = true;
+  }
+
+  window.addEventListener("resize", fitFont);
+
+  /* ---------------- Arranque ---------------- */
+  if(!AUDIO.isOn()){
+    soundBtn.setAttribute("aria-pressed","false");
+    soundBtn.setAttribute("aria-label","Activar el audio");
+    soundBtn.title = "Activar el audio";
+  }
+  reset();
+})();
+</script>
+</body>
+</html>
