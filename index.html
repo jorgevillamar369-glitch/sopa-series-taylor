@@ -357,8 +357,20 @@
 
   .notice[hidden]{display:none;}
 
-  /* ---------- Móvil ---------- */
-  @media (max-width:860px){
+  .credits{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    gap:10px;
+    margin-top:clamp(30px,4vw,46px);
+    padding-top:14px;
+    border-top:1px solid var(--line);
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    font-size:.72rem;
+    color:var(--ink-soft);
+  }
+
+  /* ---------- Móvil ---------- */  @media (max-width:860px){
     .layout{grid-template-columns:minmax(0,1fr);}
     .panel{position:static;}
     .board-wrap{max-width:none;}
@@ -420,6 +432,12 @@
     </aside>
 
   </main>
+
+  <footer class="credits">
+    <span>Jorge Villamar · Liseth Criollo · Mauro Chinlle · Xavier Guala</span>
+    <span>Unidad 1 · Sucesiones y series</span>
+  </footer>
+
 </div>
 
 <script>
